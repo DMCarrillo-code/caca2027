@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cacas 2027</title>
+<meta name="claude:search" content="Calendario de 2027 para apuntar cuántas veces hacen caca dos personas. Se toca un día y se suma o resta, con totales por mes y por año. Tiene aspecto de pared de azulejos. Sirve como contador y ranking de cacas.">
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#dcebea;--tile:#fff;--line:#a9c9c8;--ink:#12373d;--p0:#b4450f;--p1:#0f766e;--p2:#6d28d9;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e2226;--tile:#18363c;--line:#3a626a;--ink:#e5f3f2;--p0:#fb923c;--p1:#2dd4bf;--p2:#c4b5fd}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e2226;--tile:#18363c;--line:#3a626a;--ink:#e5f3f2;--p0:#fb923c;--p1:#2dd4bf;--p2:#c4b5fd}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px Figtree,system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:14px}
+h1,h2,b{font-family:"Bagel Fat One",system-ui;font-weight:400;margin:0}
+h1{font-size:40px;text-align:center}
+.tres{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin:12px 0}
+.tres div,#panel,table{background:var(--tile);border-radius:12px}
+.tres div{text-align:center;padding:8px 4px;border-top:6px solid var(--c)}
+.tres input{width:100%;border:0;background:none;color:var(--c);font:700 16px Figtree,system-ui;text-align:center}
+.tres b{display:block;font-size:34px}
+.nav{display:flex;justify-content:space-between;align-items:center;margin:8px 0}
+button{font:700 16px Figtree,system-ui;color:var(--ink);background:var(--tile);border:1px solid var(--line);border-radius:8px;min-width:44px;min-height:44px;cursor:pointer}
+button{touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:disabled{opacity:.4}
+#cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+#cal button{min-width:0;min-height:58px;padding:2px;display:flex;flex-direction:column;align-items:center;font-size:13px}
+#cal button.sel{outline:3px solid var(--ink);outline-offset:-2px}
+#cal i{font-style:normal;font-size:11px;display:flex;gap:3px;margin-top:auto}
+#panel{padding:10px 12px;margin:12px 0}
+.fila{display:flex;align-items:center;gap:8px;margin-top:8px}
+.fila span{flex:1;color:var(--c);font-weight:700;overflow:hidden}
+.fila b{font-size:24px;width:36px;text-align:center}
+table{width:100%;border-collapse:collapse;text-align:center;margin-top:8px}
+td,th{padding:6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#aviso{text-align:center;font-size:13px;min-height:18px}
+#reset{text-align:center;margin:16px 0}
+#reset button{margin:4px;padding:0 14px}
+</style>
+</head>
+<body>
+<main>
+<h1>💩 Cacas 2027</h1>
+<div class="tres" id="tres"></div>
+<p id="aviso" role="status">Cargando…</p>
+<div class="nav"><button id="ant" aria-label="Mes anterior">‹</button><h2 id="titulo"></h2><button id="sig" aria-label="Mes siguiente">›</button></div>
+<div id="cal"></div>
+<div id="panel"><h2 id="fecha"></h2><div id="filas"></div></div>
+<h2>Todo el año</h2>
+<table id="anual"></table>
+<div id="reset">
+<button id="salvar">Guardar</button><button id="abrir">Reset</button>
+<div id="opciones" hidden><p>¿Qué quieres borrar? No se puede deshacer.</p><button data-r="dia">El día elegido</button><button data-r="mes">El mes visible</button><button data-r="ano">Todo el año</button><button data-r="">Cancelar</button></div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>
+const MES="Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre".split(" ");
+const PERSONAS=[1,2],DEF={1:"Dario",2:"Alba"},$=id=>document.getElementById(id);
+let nombres={...DEF},data={},mes=0,dia=1,db=null,listo=false;
+const hoy=new Date();
+if(hoy.getFullYear()===2027){mes=hoy.getMonth();dia=hoy.getDate()}
+const v=(m,d,p)=>Math.max(0,Number(data["m"+m]?.["d"+d+"p"+p])||0);
+const dias=m=>new Date(2027,m+1,0).getDate();
+const totalMes=(m,p)=>{let t=0;for(let d=1;d<=dias(m);d++)t+=v(m,d,p);return t};
+const totalAno=p=>MES.reduce((t,_,m)=>t+totalMes(m,p),0);
+let vuelo=0,version=0,fallo=false,espera;
+const SB=window.supabase?.createClient("https://umndedklfmlzfbhxyxob.supabase.co","sb_publishable_qLvOBQg-rcMDI3EASCd_JQ_awETvnT4");
+const fecha=(m,d)=>`2027-${String(m+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+function peticiones(id,campos){
+  if(id==="nombres")return Object.entries(campos).map(([k,x])=>SB.from("nombres").update({nombre:x}).eq("persona",+k.slice(1)));
+  const m=+id.slice(1),ceros=[],lista=[];
+  for(const[k,x]of Object.entries(campos)){
+    const[,d,p]=k.match(/d(\d+)p(\d)/),dia=fecha(m,+d);
+    if(x.mas)lista.push(SB.rpc("sumar",{p_dia:dia,p_persona:+p,p_delta:x.mas}));
+    else ceros.push({dia,persona:+p,n:0});
+  }
+  if(ceros.length)lista.push(SB.from("cacas").upsert(ceros));
+  return lista;
+}
+async function guardar(id,campos){
+  if(!vuelo)fallo=false;
+  vuelo++;version++;$("aviso").textContent="Guardando…";
+  try{const r=await Promise.all(peticiones(id,campos));if(r.some(x=>x.error))throw 0}
+  catch(e){fallo=true}
+  if(!--vuelo){$("aviso").textContent=fallo?"No se ha guardado. Revisa la conexión.":"Guardado";cargar()}
+}
+async function cargar(){
+  const antes=version;
+  const pag=a=>SB.from("cacas").select("*").in("persona",PERSONAS).gt("n",0).order("dia").order("persona").range(a,a+999);
+  const[c,c2,n]=await Promise.all([pag(0),pag(1000),SB.from("nombres").select("*").in("persona",PERSONAS)]);
+  if(c.error||c2.error||n.error){$("aviso").textContent="Sin conexión con la base de datos";return}
+  if(vuelo||antes!==version)return;
+  data={};
+  for(const f of[...c.data,...c2.data]){const m="m"+(+f.dia.slice(5,7)-1);(data[m]||={})["d"+ +f.dia.slice(8)+"p"+f.persona]=f.n}
+  for(const f of n.data)nombres[f.persona]=f.nombre;
+  if(!listo)$("aviso").textContent="Sincronizado";
+  listo=true;pintar();
+}
+PERSONAS.forEach(i=>{
+  const c=document.createElement("div");c.style.setProperty("--c",`var(--p${i})`);
+  c.innerHTML=`<input id="n${i}" maxlength="14" aria-label="Nombre"><b id="t${i}">0</b><small id="a${i}"></small>`;
+  $("tres").append(c);
+  const f=document.createElement("div");f.className="fila";f.style.setProperty("--c",`var(--p${i})`);
+  f.innerHTML=`<span id="s${i}"></span><button aria-label="Quitar una">−</button><b id="c${i}"></b><button aria-label="Sumar una">+</button>`;
+  const [menos,mas]=f.querySelectorAll("button");
+  const sumar=x=>{
+    const k="d"+dia+"p"+i,a=v(mes,dia,i),n=Math.max(0,a+x);
+    if(n===a)return;
+    (data["m"+mes]||={})[k]=n;guardar("m"+mes,{[k]:{mas:x}});pintar();
+  };
+  menos.onclick=()=>sumar(-1);mas.onclick=()=>sumar(1);
+  $("filas").append(f);
+  $("n"+i).onchange=e=>{nombres[i]=e.target.value.trim()||DEF[i];guardar("nombres",{["p"+i]:nombres[i]});pintar()};
+});
+function pintar(){
+  const anos=Object.fromEntries(PERSONAS.map(p=>[p,totalAno(p)])),max=Math.max(...Object.values(anos));
+  PERSONAS.forEach(i=>{const n=nombres[i];
+    if(document.activeElement!==$("n"+i))$("n"+i).value=n;
+    $("n"+i).disabled=!listo;
+    $("t"+i).textContent=totalMes(mes,i);
+    $("a"+i).textContent=(max&&anos[i]===max?"👑 ":"")+"Año: "+anos[i];
+    $("s"+i).textContent=n;$("c"+i).textContent=v(mes,dia,i);
+  });
+  document.querySelectorAll(".fila button,#reset button").forEach(b=>b.disabled=!listo);
+  $("titulo").textContent=MES[mes];
+  $("fecha").textContent=dia+" de "+MES[mes].toLowerCase();
+  $("ant").disabled=mes===0;$("sig").disabled=mes===11;
+  const cal=$("cal");cal.innerHTML="LMXJVSD".split("").map(x=>`<small>${x}</small>`).join("")+"<span></span>".repeat((new Date(2027,mes,1).getDay()+6)%7);
+  for(let d=1;d<=dias(mes);d++){
+    const b=document.createElement("button");
+    if(d===dia)b.className="sel";
+    b.innerHTML=d+"<i>"+PERSONAS.map(p=>v(mes,d,p)?`<span style="color:var(--p${p})">${v(mes,d,p)}</span>`:"").join("")+"</i>";
+    b.onclick=()=>{dia=d;pintar()};cal.append(b);
+  }
+  const t=$("anual");t.textContent="";
+  const fila=(celdas,tag)=>{const r=t.insertRow();celdas.forEach(x=>{const c=document.createElement(tag||"td");c.textContent=x;r.append(c)})};
+  fila(["Mes",...PERSONAS.map(p=>nombres[p])],"th");
+  MES.forEach((m,i)=>fila([m,...PERSONAS.map(p=>totalMes(i,p))]));
+  fila(["Total",...PERSONAS.map(p=>anos[p])],"th");
+}
+$("salvar").onclick=async e=>{
+  const b=e.target;b.textContent="Guardando…";
+  while(vuelo)await new Promise(r=>setTimeout(r,200));
+  b.textContent=fallo?"No se ha guardado":"Guardado ✓";
+  setTimeout(()=>{b.textContent="Guardar"},2000);
+};
+$("abrir").onclick=()=>{$("opciones").hidden=false;$("abrir").hidden=true};
+$("opciones").querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  const r=b.dataset.r;
+  for(let m=0;m<12;m++){
+    if(!r||(r!=="ano"&&m!==mes))continue;
+    const campos={};
+    for(let d=1;d<=dias(m);d++)if(r!=="dia"||d===dia)PERSONAS.forEach(p=>{if(v(m,d,p))campos["d"+d+"p"+p]=0});
+    if(Object.keys(campos).length){Object.assign(data["m"+m],campos);guardar("m"+m,campos)}
+  }
+  $("opciones").hidden=true;$("abrir").hidden=false;pintar();
+});
+$("ant").onclick=()=>{mes--;dia=1;pintar()};
+$("sig").onclick=()=>{mes++;dia=1;pintar()};
+pintar();
+if(SB){
+  SB.channel("cacas").on("postgres_changes",{event:"*",schema:"public"},()=>{clearTimeout(espera);espera=setTimeout(cargar,150)}).subscribe(e=>{if(e==="SUBSCRIBED")cargar()});
+  cargar();
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)cargar()});
+  setInterval(()=>{if(!document.hidden)cargar()},30000);
+}else $("aviso").textContent="Sin conexión: vuelve a abrir la página";
+</script>
+</body>
+</html>
