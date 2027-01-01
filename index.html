@@ -138,13 +138,19 @@ PERSONAS.forEach(i=>{
   $("filas").append(f);
   $("n"+i).onchange=e=>{nombres[i]=e.target.value.trim()||DEF[i];guardar("nombres",{["p"+i]:nombres[i]});pintar()};
 });
+function distintivo(propio,otro){
+  if(propio===otro)return "⚔️ ";
+  return propio-otro>1?"👑 ":"";
+}
 function pintar(){
-  const anos=Object.fromEntries(PERSONAS.map(p=>[p,totalAno(p)])),max=Math.max(...Object.values(anos));
+  const anos=Object.fromEntries(PERSONAS.map(p=>[p,totalAno(p)]));
   PERSONAS.forEach(i=>{const n=nombres[i];
     if(document.activeElement!==$("n"+i))$("n"+i).value=n;
     $("n"+i).disabled=!listo;
     $("t"+i).textContent=totalMes(mes,i);
-    $("a"+i).textContent=(max&&anos[i]===max?"👑 ":"")+"Año: "+anos[i];
+    const otro=PERSONAS.find(p=>p!==i),insignia=listo?distintivo(anos[i],anos[otro]):"";
+    $("a"+i).textContent=insignia+"Año: "+anos[i];
+    $("a"+i).title=insignia==="⚔️ "?"Empate":insignia==="👑 "?"Ventaja de dos o más":"";
     $("s"+i).textContent=n;$("c"+i).textContent=v(mes,dia,i);
   });
   document.querySelectorAll(".fila button,#reset button").forEach(b=>b.disabled=!listo);
@@ -183,6 +189,27 @@ $("opciones").querySelectorAll("button").forEach(b=>b.onclick=()=>{
 });
 $("ant").onclick=()=>{mes--;dia=1;pintar()};
 $("sig").onclick=()=>{mes++;dia=1;pintar()};
+// Incrementar esta versión y version.json en cada publicación.
+const APP_VERSION="2027-01-01.1";
+let revisandoVersion=false,recargandoVersion=false;
+const puedeActualizar=()=>!document.hidden&&!vuelo&&!document.activeElement?.matches("input,textarea,select")&&$("opciones").hidden;
+async function comprobarVersion(){
+  if(revisandoVersion||recargandoVersion||!puedeActualizar())return;
+  revisandoVersion=true;
+  try{
+    const r=await fetch(new URL("version.json",location.href),{cache:"no-store"});
+    if(!r.ok)return;
+    const {version:nueva}=await r.json();
+    if(typeof nueva!=="string"||nueva===APP_VERSION||!puedeActualizar())return;
+    // Evita un bucle si el CDN aún sirve una versión anterior del HTML.
+    try{const k="cacas-version-actualizada";const a=JSON.parse(sessionStorage.getItem(k)||"null");if(a?.v===nueva&&Date.now()-a.t<120000)return;sessionStorage.setItem(k,JSON.stringify({v:nueva,t:Date.now()}));}catch{}
+    recargandoVersion=true;location.reload();
+  }catch{}finally{revisandoVersion=false}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)comprobarVersion()});
+window.addEventListener("focus",comprobarVersion);
+setInterval(comprobarVersion,60000);
+comprobarVersion();
 pintar();
 if(SB){
   SB.channel("cacas").on("postgres_changes",{event:"*",schema:"public"},()=>{clearTimeout(espera);espera=setTimeout(cargar,150)}).subscribe(e=>{if(e==="SUBSCRIBED")cargar()});
